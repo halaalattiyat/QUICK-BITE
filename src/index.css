@@ -1,0 +1,73 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Poppins", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  
+  --color-primary: #0B1220;
+  --color-primary-light: #162238;
+  --color-primary-dark: #060B14;
+  --color-accent: #F2994A;
+  --color-accent-hover: #E07A1F;
+  --color-success: #27AE60;
+  --color-danger: #EB5757;
+  --color-card-bg: #1E293B;
+  --color-card-border: #334155;
+}
+
+/* Custom global styles to enhance dark UI */
+body {
+  background-color: var(--color-primary);
+  color: #F8FAFC;
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+/* Smooth custom scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-primary-dark);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-accent);
+}
+
+/* Animations and glassmorphism helpers */
+.glass-panel {
+  background: rgba(30, 41, 59, 0.7);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.glow-hover:hover {
+  box-shadow: 0 0 20px rgba(242, 149, 74, 0.25);
+  border-color: var(--color-accent);
+}
+
+.pulse-amber {
+  animation: pulse-amber-anim 2s infinite;
+}
+
+@keyframes pulse-amber-anim {
+  0% {
+    box-shadow: 0 0 0 0 rgba(242, 149, 74, 0.4);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(242, 149, 74, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(242, 149, 74, 0);
+  }
+}
