@@ -24,7 +24,8 @@ import {
   ChevronRight, 
   Sparkles, 
   ShieldAlert,
-  ShoppingBag
+  ShoppingBag,
+  Printer
 } from 'lucide-react';
 
 const getStatusProgressPercent = (status: string) => {
@@ -97,6 +98,7 @@ export default function CustomerPortal({
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [printOrder, setPrintOrder] = useState<Order | null>(null);
 
   const triggerSuccess = (msg: string) => {
     setSuccessMsg(msg);
@@ -253,8 +255,12 @@ export default function CustomerPortal({
       const orderPayload = {
         restaurantId: currentRest?.id || restaurants[0]?.id || 'r-1',
         deliveryAddress,
+        totalAmount: totals.grandTotal,
         items: cart.map(c => ({
-          menuItemId: c.item.id,
+          item: {
+            name: c.item.name,
+            price: c.item.price
+          },
           quantity: c.quantity,
           notes: c.notes
         }))
@@ -448,7 +454,8 @@ export default function CustomerPortal({
   });
 
   return (
-    <div className="py-6 px-4 lg:px-8 max-w-7xl mx-auto min-h-[80vh]">
+    <>
+      <div className="py-6 px-4 lg:px-8 max-w-7xl mx-auto min-h-[80vh] print:hidden">
       
       {/* Alert Banners */}
       {successMsg && (
@@ -1162,9 +1169,21 @@ export default function CustomerPortal({
                   <p className="text-[10px] text-slate-500 mt-1">Placed on {new Date(trackingOrder.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
                 </div>
 
-                <div className="text-left md:text-right">
-                  <span className="text-xs text-slate-400">Order Bill:</span>
-                  <div className="text-xl font-mono font-extrabold text-amber-500">${trackingOrder.totalAmount.toFixed(2)}</div>
+                <div className="text-left md:text-right flex flex-col items-start md:items-end gap-2">
+                  <div>
+                    <span className="text-xs text-slate-400">Order Bill:</span>
+                    <div className="text-xl font-mono font-extrabold text-amber-500">${trackingOrder.totalAmount.toFixed(2)}</div>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setPrintOrder(trackingOrder);
+                      setTimeout(() => window.print(), 100);
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-850 hover:bg-slate-800 text-slate-300 hover:text-white rounded-lg text-[11px] font-semibold border border-slate-750 cursor-pointer transition-colors shadow-sm"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Print Receipt</span>
+                  </button>
                 </div>
               </div>
 
@@ -1342,6 +1361,56 @@ export default function CustomerPortal({
 
               </div>
 
+              {/* Order Items & Receipt Summary inside live tracking */}
+              <div className="mt-10 p-6 bg-slate-950/50 border border-slate-800 rounded-2xl">
+                <div className="flex items-center justify-between border-b border-slate-800/80 pb-4 mb-4">
+                  <h4 className="text-sm font-bold text-white flex items-center gap-2">
+                    <ShoppingBag className="w-4 h-4 text-amber-500" />
+                    Items in your Order
+                  </h4>
+                  <button
+                    onClick={() => {
+                      setPrintOrder(trackingOrder);
+                      setTimeout(() => window.print(), 100);
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-white rounded-lg text-xs font-semibold border border-slate-800 cursor-pointer transition-colors shadow-sm"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Print Receipt</span>
+                  </button>
+                </div>
+                <div className="space-y-3">
+                  {trackingOrder.items && trackingOrder.items.map((item, idx) => (
+                    <div key={item.id || idx} className="flex justify-between items-start text-xs">
+                      <div>
+                        <span className="font-mono font-bold text-amber-500 bg-amber-500/10 px-1.5 py-0.5 rounded mr-2">
+                          {item.quantity}x
+                        </span>
+                        <span className="text-slate-300 font-medium">{item.name}</span>
+                        {item.notes && (
+                          <span className="block text-[11px] text-slate-500 italic ml-8 mt-0.5">Note: {item.notes}</span>
+                        )}
+                      </div>
+                      <span className="font-mono text-slate-400">${(item.unitPrice * item.quantity).toFixed(2)}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="border-t border-slate-800/80 pt-4 mt-4 flex flex-col gap-2 text-xs">
+                  <div className="flex justify-between text-slate-400">
+                    <span>Subtotal:</span>
+                    <span className="font-mono">${(trackingOrder.totalAmount * 0.9).toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between text-slate-400">
+                    <span>Delivery & Tax:</span>
+                    <span className="font-mono">${(trackingOrder.totalAmount * 0.1).toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between text-white font-bold text-sm border-t border-slate-800/50 pt-2 mt-1">
+                    <span>Total Bill:</span>
+                    <span className="font-mono text-amber-500">${trackingOrder.totalAmount.toFixed(2)}</span>
+                  </div>
+                </div>
+              </div>
+
               {/* Customer Receipt Action Box when ARRIVED */}
               {trackingOrder.status === 'ARRIVED' && (
                 <div className="mt-8 p-5 bg-gradient-to-br from-amber-500/10 to-orange-500/10 border border-amber-500/30 rounded-2xl">
@@ -1508,26 +1577,39 @@ export default function CustomerPortal({
                     <span className="text-[10px] text-slate-500">Total Paid:</span>
                     <span className="text-base font-mono font-bold text-amber-500">${histOrder.totalAmount.toFixed(2)}</span>
                     
-                    {/* Write reviews modal trigger if DELIVERED */}
-                    {histOrder.status === 'DELIVERED' && (
+                    <div className="flex flex-wrap gap-2 mt-3 justify-start md:justify-end">
                       <button
-                        onClick={() => { setReviewOrderId(histOrder.id); setReviewComment(''); setReviewRating(5); }}
-                        className="mt-3 bg-slate-800 hover:bg-slate-700 hover:text-amber-500 text-slate-300 font-semibold py-1.5 px-3 rounded-lg text-xs transition-colors flex items-center gap-1 cursor-pointer border border-slate-700/50"
+                        onClick={() => {
+                          setPrintOrder(histOrder);
+                          setTimeout(() => window.print(), 100);
+                        }}
+                        className="bg-slate-800 hover:bg-slate-750 text-slate-300 hover:text-white font-semibold py-1.5 px-3 rounded-lg text-xs transition-colors flex items-center gap-1 cursor-pointer border border-slate-700/50"
                       >
-                        <MessageSquare className="w-3.5 h-3.5" />
-                        <span>Submit Review</span>
+                        <Printer className="w-3.5 h-3.5 text-amber-500" />
+                        <span>Print Receipt</span>
                       </button>
-                    )}
 
-                    {histOrder.status !== 'DELIVERED' && histOrder.status !== 'CANCELLED' && (
-                      <button
-                        onClick={() => { setActiveTrackId(histOrder.id); setActiveTab('tracking'); }}
-                        className="mt-3 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-1.5 px-3 rounded-lg text-xs transition-colors flex items-center gap-1 cursor-pointer"
-                      >
-                        <Clock className="w-3.5 h-3.5" />
-                        <span>Track Status</span>
-                      </button>
-                    )}
+                      {/* Write reviews modal trigger if DELIVERED */}
+                      {histOrder.status === 'DELIVERED' && (
+                        <button
+                          onClick={() => { setReviewOrderId(histOrder.id); setReviewComment(''); setReviewRating(5); }}
+                          className="bg-slate-800 hover:bg-slate-700 hover:text-amber-500 text-slate-300 font-semibold py-1.5 px-3 rounded-lg text-xs transition-colors flex items-center gap-1 cursor-pointer border border-slate-700/50"
+                        >
+                          <MessageSquare className="w-3.5 h-3.5" />
+                          <span>Submit Review</span>
+                        </button>
+                      )}
+
+                      {histOrder.status !== 'DELIVERED' && histOrder.status !== 'CANCELLED' && (
+                        <button
+                          onClick={() => { setActiveTrackId(histOrder.id); setActiveTab('tracking'); }}
+                          className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-1.5 px-3 rounded-lg text-xs transition-colors flex items-center gap-1 cursor-pointer"
+                        >
+                          <Clock className="w-3.5 h-3.5" />
+                          <span>Track Status</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               ))}
@@ -1640,5 +1722,91 @@ export default function CustomerPortal({
       )}
 
     </div>
-  );
+
+    {/* Printable Receipt (Only visible in print mode) */}
+    {printOrder && (
+      <div className="hidden print:block bg-white text-slate-900 p-8 font-sans max-w-2xl mx-auto border border-slate-300 rounded-lg">
+        <div className="text-center border-b-2 border-dashed border-slate-300 pb-4 mb-6">
+          <h1 className="text-2xl font-black tracking-tight text-slate-950 uppercase">QuickBite Order Receipt</h1>
+          <p className="text-xs text-slate-500 mt-0.5">Thank you for your order! Enjoy your delicious food.</p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4 text-xs mb-6 pb-6 border-b border-slate-200">
+          <div>
+            <span className="block text-slate-500 font-medium">ORDER ID</span>
+            <span className="font-mono font-bold text-slate-900">#{printOrder.id}</span>
+          </div>
+          <div>
+            <span className="block text-slate-500 font-medium">RESTAURANT</span>
+            <span className="font-bold text-slate-900">{printOrder.restaurantName || "Partner Restaurant"}</span>
+          </div>
+          <div>
+            <span className="block text-slate-500 font-medium">CUSTOMER</span>
+            <span className="font-bold text-slate-900">{printOrder.customerName || user?.name || "QuickBite Customer"}</span>
+          </div>
+          <div>
+            <span className="block text-slate-500 font-medium">ORDER DATE</span>
+            <span className="font-medium text-slate-900">
+              {new Date(printOrder.createdAt).toLocaleDateString()} at {new Date(printOrder.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            </span>
+          </div>
+          <div className="col-span-2">
+            <span className="block text-slate-500 font-medium">DELIVERY ADDRESS</span>
+            <span className="font-medium text-slate-900">{printOrder.deliveryAddress}</span>
+          </div>
+        </div>
+
+        <div className="mb-6">
+          <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-3">Items Ordered</h3>
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-b border-slate-300 text-slate-500 text-left">
+                <th className="pb-2 font-semibold">Description</th>
+                <th className="pb-2 text-center font-semibold w-16">Qty</th>
+                <th className="pb-2 text-right font-semibold w-24">Price</th>
+                <th className="pb-2 text-right font-semibold w-24">Total</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {printOrder.items && printOrder.items.map((item, idx) => (
+                <tr key={item.id || idx}>
+                  <td className="py-2.5">
+                    <span className="font-semibold text-slate-900">{item.name}</span>
+                    {item.notes && (
+                      <span className="block text-[11px] text-slate-400 italic">Note: {item.notes}</span>
+                    )}
+                  </td>
+                  <td className="py-2.5 text-center text-slate-800">{item.quantity}</td>
+                  <td className="py-2.5 text-right text-slate-800 font-mono">${item.unitPrice.toFixed(2)}</td>
+                  <td className="py-2.5 text-right text-slate-900 font-mono font-bold">${(item.unitPrice * item.quantity).toFixed(2)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="border-t border-slate-200 pt-4 flex flex-col items-end gap-2 text-xs mb-8">
+          <div className="flex justify-between w-64 text-slate-600">
+            <span>Subtotal:</span>
+            <span className="font-mono">${(printOrder.totalAmount * 0.9).toFixed(2)}</span>
+          </div>
+          <div className="flex justify-between w-64 text-slate-600">
+            <span>Delivery & Service Fee:</span>
+            <span className="font-mono">${(printOrder.totalAmount * 0.1).toFixed(2)}</span>
+          </div>
+          <div className="flex justify-between w-64 text-sm font-extrabold text-slate-950 border-t border-slate-300 pt-2 mt-1">
+            <span>Total Paid Amount:</span>
+            <span className="font-mono">${printOrder.totalAmount.toFixed(2)}</span>
+          </div>
+        </div>
+
+        <div className="text-center text-[10px] text-slate-400 mt-12 border-t border-slate-200 pt-4">
+          <p className="font-bold uppercase tracking-wider text-slate-500 mb-1">QuickBite Delivery Service</p>
+          <p>Thank you for placing your order with us! Safe, Fresh, and Swift delivery always.</p>
+          <p className="mt-1">For support or inquiries, please contact: support@quickbite.com</p>
+        </div>
+      </div>
+    )}
+  </>
+);
 }
